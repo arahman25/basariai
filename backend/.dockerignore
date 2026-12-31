@@ -1,0 +1,28 @@
+# Version control and secrets
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local virtual environments and caches
+.venv
+venv
+__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Tests and local artifacts (not needed in runtime image)
+tests
+Dockerfile
+.dockerignore
+*.log
+.DS_Store
+Thumbs.db
