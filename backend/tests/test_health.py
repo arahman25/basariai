@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from app.config import _parse_origins
+from app.config import _parse_csv
 from app.main import app
 
 
@@ -34,9 +34,9 @@ def test_openapi_documents_health_and_readiness_routes() -> None:
     assert "/ready" in paths
 
 
-def test_parse_origins_trims_whitespace_and_ignores_empty_entries() -> None:
-    assert _parse_origins(" http://localhost:3000 , , https://example.com ") == (
+def test_parse_csv_trims_whitespace_and_ignores_empty_entries() -> None:
+    assert _parse_csv(" http://localhost:3000 , , https://example.com ") == (
         "http://localhost:3000",
         "https://example.com",
     )
-    assert _parse_origins("") == ()
+    assert _parse_csv("") == ()
