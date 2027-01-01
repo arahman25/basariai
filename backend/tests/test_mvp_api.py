@@ -36,6 +36,13 @@ class FakeAIAdapter:
     def validate_key(self, api_key: str) -> bool:
         return api_key in self.valid_keys
 
+    def list_available_models(self, api_key: str) -> list[str]:
+        if api_key not in self.valid_keys:
+            return []
+        return (
+            ["gemini-3.5-flash", "gemini-3.8-flash"] if self.name == "gemini" else ["gpt-4o-mini"]
+        )
+
     def generate_instagram_posts(self, api_key: str, payload: GenerationInput) -> GenerationResult:
         self.calls.append((api_key, payload))
         if self.fail_with is not None:
@@ -75,8 +82,8 @@ def _make_settings(**overrides: Any) -> Settings:
         "allowed_openai_models": ("gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"),
         "openai_api_base_url": "https://api.openai.com/v1",
         "openai_timeout_seconds": 10.0,
-        "default_gemini_model": "gemini-2.5-flash",
-        "allowed_gemini_models": ("gemini-2.5-flash", "gemini-2.0-flash"),
+        "default_gemini_model": "gemini-3.5-flash",
+        "allowed_gemini_models": ("gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"),
         "gemini_api_base_url": "https://generativelanguage.googleapis.com/v1beta",
         "gemini_timeout_seconds": 10.0,
         "dev_allow_in_memory": True,
@@ -120,7 +127,7 @@ def test_models_endpoint_returns_openai_default_and_gemini() -> None:
     body = res.json()
     assert body["default_provider"] == "openai"
     assert "gpt-4o-mini" in body["providers"]["openai"]["models"]
-    assert "gemini-2.5-flash" in body["providers"]["gemini"]["models"]
+    assert "gemini-3.5-flash" in body["providers"]["gemini"]["models"]
 
 
 def test_auth_required_and_rejects_expired_or_invalid_tokens() -> None:
@@ -299,7 +306,7 @@ def test_provider_isolation_and_idempotency() -> None:
     )
     assert first.status_code == 201
     assert first.json()["provider"] == "gemini"
-    assert first.json()["model"] == "gemini-2.5-flash"
+    assert first.json()["model"] == "gemini-3.5-flash"
     assert first.json()["id"] == second.json()["id"]
     assert len(gemini_ai.calls) == 1
 

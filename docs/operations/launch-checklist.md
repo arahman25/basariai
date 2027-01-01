@@ -49,8 +49,8 @@ SUPABASE_JWT_AUDIENCE=authenticated
 DEFAULT_AI_PROVIDER=openai
 DEFAULT_OPENAI_MODEL=gpt-4o-mini
 ALLOWED_OPENAI_MODELS=gpt-4o-mini,gpt-4.1-mini,gpt-4o
-DEFAULT_GEMINI_MODEL=gemini-2.5-flash
-ALLOWED_GEMINI_MODELS=gemini-2.5-flash,gemini-2.5-pro,gemini-2.0-flash
+DEFAULT_GEMINI_MODEL=gemini-3.5-flash
+ALLOWED_GEMINI_MODELS=gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite
 DEV_ALLOW_IN_MEMORY=false
 
 # Localhost ports on VPS

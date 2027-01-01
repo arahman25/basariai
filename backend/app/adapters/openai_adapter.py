@@ -41,6 +41,39 @@ class OpenAIRestAdapter:
             raise ProviderError(translate_provider_http_error("OpenAI", response.status_code))
         return True
 
+    def list_available_models(self, api_key: str) -> list[str]:
+        """Return chat-capable OpenAI model IDs currently available to this API key."""
+        try:
+            with httpx.Client(timeout=httpx.Timeout(10.0)) as client:
+                response = client.get(
+                    f"{self._base_url}/models",
+                    headers={"Authorization": f"Bearer {api_key}"},
+                )
+        except httpx.HTTPError as exc:
+            raise ProviderError("Could not reach OpenAI to list available models.") from exc
+        if response.status_code >= 400:
+            raise ProviderError(translate_provider_http_error("OpenAI", response.status_code))
+
+        data: dict[str, Any] = response.json()
+        raw_models = data.get("data", [])
+        if not isinstance(raw_models, list):
+            return []
+
+        excluded = ("realtime", "audio", "transcribe", "tts", "embedding", "image", "search")
+        models: list[str] = []
+        for entry in raw_models:
+            if not isinstance(entry, dict):
+                continue
+            model_id = str(entry.get("id", "")).strip()
+            lowered = model_id.lower()
+            if (
+                model_id
+                and (lowered.startswith("gpt-") or lowered.startswith("o"))
+                and not any(tag in lowered for tag in excluded)
+            ):
+                models.append(model_id)
+        return sorted(set(models), reverse=True)
+
     def generate_instagram_posts(self, api_key: str, payload: GenerationInput) -> GenerationResult:
         url = f"{self._base_url}/chat/completions"
         body: dict[str, Any] = {

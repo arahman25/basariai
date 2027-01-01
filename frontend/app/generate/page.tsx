@@ -17,7 +17,10 @@ import type {
 
 const FALLBACK_MODELS: Record<AIProvider, { default: string; models: string[] }> = {
   openai: { default: "gpt-4o-mini", models: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"] },
-  gemini: { default: "gemini-2.5-flash", models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"] },
+  gemini: {
+    default: "gemini-3.5-flash",
+    models: ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"],
+  },
 };
 
 export default function GeneratePage() {
@@ -83,6 +86,26 @@ export default function GeneratePage() {
     setProvider(nextProvider);
     setModel(catalog[nextProvider].default);
   }
+
+  useEffect(() => {
+    if (!accessToken) return;
+    const active = creds[provider];
+    if (!active?.configured || active.status !== "valid") return;
+    apiRequest<{ provider: AIProvider; models: string[]; source: string }>(
+      `/api/v1/models/available?provider=${provider}`,
+      { token: accessToken }
+    )
+      .then((res) => {
+        if (res.models.length > 0) {
+          setCatalog((prev) => ({
+            ...prev,
+            [provider]: { default: res.models[0], models: res.models },
+          }));
+          setModel((curr) => (res.models.includes(curr) ? curr : res.models[0]));
+        }
+      })
+      .catch(() => null);
+  }, [accessToken, provider, creds]);
 
   async function handleGenerate(event: FormEvent) {
     event.preventDefault();

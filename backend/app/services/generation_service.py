@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import re
+
 from app.adapters.ai_base import AIProviderAdapter, GenerationInput
 from app.adapters.repository import AppRepository
 from app.config import Settings
 from app.domain.exceptions import ProviderError, ValidationDomainError
 from app.domain.models import AIProvider, GenerateRequest, GenerationOut, GenerationStatus
+
+_SAFE_MODEL_ID = re.compile(r"^[a-zA-Z0-9._-]{2,80}$")
 
 
 def _allowed_models(provider: AIProvider, settings: Settings) -> tuple[str, tuple[str, ...]]:
@@ -35,13 +39,10 @@ def run_instagram_generation(
     brand = repo.get_brand(user_id, payload.brand_id)
 
     provider = payload.provider
-    default_model, allowed_models = _allowed_models(provider, settings)
-    model = payload.model or default_model
-    if model not in allowed_models:
-        raise ValidationDomainError(
-            f"Unsupported {provider.value} model '{model}'. Allowed models: "
-            + ", ".join(allowed_models)
-        )
+    default_model, _allowed = _allowed_models(provider, settings)
+    model = (payload.model or default_model).strip()
+    if not _SAFE_MODEL_ID.match(model):
+        raise ValidationDomainError(f"Invalid {provider.value} model identifier.")
 
     adapter = ai_adapters.get(provider)
     if adapter is None:

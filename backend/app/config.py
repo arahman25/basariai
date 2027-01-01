@@ -18,9 +18,9 @@ DEFAULT_ALLOWED_OPENAI_MODELS = (
 )
 
 DEFAULT_ALLOWED_GEMINI_MODELS = (
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
 )
 
 
@@ -98,7 +98,7 @@ def get_settings() -> Settings:
             "/"
         ),
         openai_timeout_seconds=float(os.getenv("OPENAI_TIMEOUT_SECONDS", "30")),
-        default_gemini_model=os.getenv("DEFAULT_GEMINI_MODEL", "gemini-2.5-flash"),
+        default_gemini_model=os.getenv("DEFAULT_GEMINI_MODEL", "gemini-3.5-flash"),
         allowed_gemini_models=raw_gemini_models or DEFAULT_ALLOWED_GEMINI_MODELS,
         gemini_api_base_url=os.getenv(
             "GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"

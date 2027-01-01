@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -15,10 +16,11 @@ from app.adapters.gemini_adapter import GeminiRestAdapter
 from app.adapters.openai_adapter import OpenAIRestAdapter
 from app.adapters.repository import AppRepository, InMemoryRepository, SupabaseRepository
 from app.adapters.supabase_auth import SupabaseJwtVerifier, TokenVerifier
+from app.api.deps import get_current_user
 from app.api.v1 import admin, brands, credentials, generations, profile
 from app.config import Settings, get_settings
 from app.domain.exceptions import AppError, ConfigurationError
-from app.domain.models import AIProvider
+from app.domain.models import AIProvider, AuthenticatedUser
 
 logger = logging.getLogger("basari_ai")
 
@@ -128,6 +130,24 @@ def create_app(
                 },
             },
         }
+
+    @application.get(
+        "/api/v1/models/available",
+        tags=["meta"],
+        summary="Live models available for the user's connected BYOK key",
+    )
+    def list_live_models(
+        provider: Annotated[AIProvider, Query()] = AIProvider.OPENAI,
+        user: Annotated[AuthenticatedUser, Depends(get_current_user)] = ...,  # type: ignore[assignment]
+    ) -> dict[str, object]:
+        api_key = resolved_repo.get_decrypted_credential(user.user_id, provider=provider.value)
+        if not api_key:
+            return {"provider": provider.value, "models": [], "source": "none"}
+        adapter = resolved_ai.get(provider)
+        if adapter is None:
+            return {"provider": provider.value, "models": [], "source": "none"}
+        live_models = adapter.list_available_models(api_key)
+        return {"provider": provider.value, "models": live_models, "source": "live"}
 
     api_prefix = "/api/v1"
     application.include_router(profile.router, prefix=api_prefix)

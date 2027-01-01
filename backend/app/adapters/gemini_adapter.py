@@ -42,6 +42,44 @@ class GeminiRestAdapter:
             raise ProviderError(translate_provider_http_error("Gemini", response.status_code))
         return True
 
+    def list_available_models(self, api_key: str) -> list[str]:
+        """Return text-capable Gemini model IDs currently available to this API key."""
+        try:
+            with httpx.Client(timeout=httpx.Timeout(10.0)) as client:
+                response = client.get(
+                    f"{self._base_url}/models",
+                    headers={"x-goog-api-key": api_key},
+                    params={"pageSize": "100"},
+                )
+        except httpx.HTTPError as exc:
+            raise ProviderError("Could not reach Gemini to list available models.") from exc
+        if response.status_code >= 400:
+            raise ProviderError(translate_provider_http_error("Gemini", response.status_code))
+
+        data: dict[str, Any] = response.json()
+        raw_models = data.get("models", [])
+        if not isinstance(raw_models, list):
+            return []
+
+        excluded = ("embedding", "imagen", "veo", "tts", "audio", "live", "aqa", "robotics")
+        models: list[str] = []
+        for entry in raw_models:
+            if not isinstance(entry, dict):
+                continue
+            methods = entry.get("supportedGenerationMethods", [])
+            if not isinstance(methods, list) or "generateContent" not in methods:
+                continue
+            raw_name = str(entry.get("name", ""))
+            model_id = raw_name.removeprefix("models/").strip()
+            lowered = model_id.lower()
+            if (
+                model_id
+                and lowered.startswith("gemini")
+                and not any(tag in lowered for tag in excluded)
+            ):
+                models.append(model_id)
+        return sorted(set(models), reverse=True)
+
     def generate_instagram_posts(self, api_key: str, payload: GenerationInput) -> GenerationResult:
         url = f"{self._base_url}/models/{payload.model}:generateContent"
         body: dict[str, Any] = {
