@@ -411,9 +411,12 @@ class SupabaseRepository:
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
         headers = {
             "apikey": self._key,
-            "Authorization": f"Bearer {self._key}",
             "Content-Type": "application/json",
         }
+        # New opaque sb_secret_ keys MUST NOT be sent as Authorization: Bearer (returns 401).
+        # Legacy JWT service_role keys (eyJ...) still require Authorization: Bearer.
+        if not self._key.startswith("sb_secret_"):
+            headers["Authorization"] = f"Bearer {self._key}"
         if extra:
             headers.update(extra)
         return headers

@@ -383,3 +383,27 @@ def test_extract_json_variations_handles_code_fences_and_rejects_bad_output() ->
     assert parsed[0].caption == "Hi"
     with pytest.raises(ProviderError):
         extract_json_variations("not json at all")
+
+
+def test_supabase_repository_headers_support_opaque_and_legacy_keys() -> None:
+    from app.adapters.repository import SupabaseRepository
+
+    opaque_repo = SupabaseRepository(
+        _make_settings(
+            supabase_url="https://example.supabase.co",
+            supabase_service_role_key="sb_secret_example_key",
+        )
+    )
+    opaque_headers = opaque_repo._headers()
+    assert opaque_headers["apikey"] == "sb_secret_example_key"
+    assert "Authorization" not in opaque_headers
+
+    legacy_repo = SupabaseRepository(
+        _make_settings(
+            supabase_url="https://example.supabase.co",
+            supabase_service_role_key="eyJ.legacy.jwt",
+        )
+    )
+    legacy_headers = legacy_repo._headers()
+    assert legacy_headers["apikey"] == "eyJ.legacy.jwt"
+    assert legacy_headers["Authorization"] == "Bearer eyJ.legacy.jwt"
