@@ -12,6 +12,7 @@ from app.config import Settings
 from app.domain.exceptions import NotFoundError, ProviderError
 from app.domain.models import (
     AdminAnalyticsOut,
+    AIProvider,
     BrandCreate,
     BrandOut,
     BrandUpdate,
@@ -38,17 +39,17 @@ class AppRepository(Protocol):
     def update_profile(self, user_id: str, payload: ProfileUpdate) -> ProfileOut: ...
 
     def get_credential_status(
-        self, user_id: str, provider: str = "gemini"
+        self, user_id: str, provider: str = "openai"
     ) -> CredentialStatusOut: ...
     def save_credential(
         self,
         user_id: str,
         api_key: str,
         status: CredentialStatus,
-        provider: str = "gemini",
+        provider: str = "openai",
     ) -> CredentialStatusOut: ...
-    def get_decrypted_credential(self, user_id: str, provider: str = "gemini") -> str | None: ...
-    def revoke_credential(self, user_id: str, provider: str = "gemini") -> CredentialStatusOut: ...
+    def get_decrypted_credential(self, user_id: str, provider: str = "openai") -> str | None: ...
+    def revoke_credential(self, user_id: str, provider: str = "openai") -> CredentialStatusOut: ...
 
     def list_brands(self, user_id: str) -> list[BrandOut]: ...
     def get_brand(self, user_id: str, brand_id: str) -> BrandOut: ...
@@ -134,18 +135,18 @@ class InMemoryRepository:
         self._profiles[user_id] = updated
         return updated
 
-    def get_credential_status(self, user_id: str, provider: str = "gemini") -> CredentialStatusOut:
+    def get_credential_status(self, user_id: str, provider: str = "openai") -> CredentialStatusOut:
         row = self._credentials.get((user_id, provider))
         if row is None or row["status"] == CredentialStatus.REVOKED:
             return CredentialStatusOut(
-                provider=provider,
+                provider=AIProvider(provider),
                 configured=False,
                 key_last4="",
                 status=CredentialStatus.REVOKED,
                 validated_at=row["validated_at"] if row else None,
             )
         return CredentialStatusOut(
-            provider=provider,
+            provider=AIProvider(provider),
             configured=True,
             key_last4=str(row["key_last4"]),
             status=row["status"],
@@ -157,7 +158,7 @@ class InMemoryRepository:
         user_id: str,
         api_key: str,
         status: CredentialStatus,
-        provider: str = "gemini",
+        provider: str = "openai",
     ) -> CredentialStatusOut:
         existing = self._credentials.get((user_id, provider))
         secret_id = (
@@ -175,14 +176,14 @@ class InMemoryRepository:
         }
         self._credentials[(user_id, provider)] = row
         return CredentialStatusOut(
-            provider=provider,
+            provider=AIProvider(provider),
             configured=status != CredentialStatus.REVOKED,
             key_last4=str(row["key_last4"]),
             status=status,
             validated_at=now,
         )
 
-    def get_decrypted_credential(self, user_id: str, provider: str = "gemini") -> str | None:
+    def get_decrypted_credential(self, user_id: str, provider: str = "openai") -> str | None:
         row = self._credentials.get((user_id, provider))
         if row is None or row["status"] != CredentialStatus.VALID:
             return None
@@ -191,7 +192,7 @@ class InMemoryRepository:
             return None
         return self._vault.get(secret_id)
 
-    def revoke_credential(self, user_id: str, provider: str = "gemini") -> CredentialStatusOut:
+    def revoke_credential(self, user_id: str, provider: str = "openai") -> CredentialStatusOut:
         row = self._credentials.get((user_id, provider))
         if row is not None:
             secret_id = row.get("vault_secret_id")
@@ -202,7 +203,7 @@ class InMemoryRepository:
             row["status"] = CredentialStatus.REVOKED
             row["validated_at"] = None
         return CredentialStatusOut(
-            provider=provider,
+            provider=AIProvider(provider),
             configured=False,
             key_last4="",
             status=CredentialStatus.REVOKED,
@@ -372,9 +373,12 @@ class InMemoryRepository:
         total_gens = len(all_gens)
         succeeded = sum(1 for g in all_gens if g.status == GenerationStatus.SUCCEEDED)
         failed = sum(1 for g in all_gens if g.status == GenerationStatus.FAILED)
+        by_provider: dict[str, int] = {}
         by_model: dict[str, int] = {}
         by_lang: dict[str, int] = {}
         for g in all_gens:
+            prov_key = g.provider.value
+            by_provider[prov_key] = by_provider.get(prov_key, 0) + 1
             by_model[g.model] = by_model.get(g.model, 0) + 1
             lang_key = g.language.value
             by_lang[lang_key] = by_lang.get(lang_key, 0) + 1
@@ -390,6 +394,7 @@ class InMemoryRepository:
             succeeded_generations=succeeded,
             failed_generations=failed,
             success_rate=rate,
+            generations_by_provider=by_provider,
             generations_by_model=by_model,
             generations_by_language=by_lang,
         )
@@ -492,18 +497,18 @@ class SupabaseRepository:
         rows: list[dict[str, Any]] = res.json()
         return ProfileOut.model_validate(rows[0])
 
-    def get_credential_status(self, user_id: str, provider: str = "gemini") -> CredentialStatusOut:
+    def get_credential_status(self, user_id: str, provider: str = "openai") -> CredentialStatusOut:
         row = self._get_credential_row(user_id, provider)
         if row is None or row.get("status") == CredentialStatus.REVOKED.value:
             return CredentialStatusOut(
-                provider=provider,
+                provider=AIProvider(provider),
                 configured=False,
                 key_last4="",
                 status=CredentialStatus.REVOKED,
                 validated_at=None,
             )
         return CredentialStatusOut(
-            provider=provider,
+            provider=AIProvider(provider),
             configured=True,
             key_last4=str(row.get("key_last4", "")),
             status=CredentialStatus(row["status"]),
@@ -515,7 +520,7 @@ class SupabaseRepository:
         user_id: str,
         api_key: str,
         status: CredentialStatus,
-        provider: str = "gemini",
+        provider: str = "openai",
     ) -> CredentialStatusOut:
         existing = self._get_credential_row(user_id, provider)
         existing_secret_id = existing.get("vault_secret_id") if existing else None
@@ -547,14 +552,14 @@ class SupabaseRepository:
             extra_headers={"Prefer": "resolution=merge-duplicates,return=representation"},
         )
         return CredentialStatusOut(
-            provider=provider,
+            provider=AIProvider(provider),
             configured=status != CredentialStatus.REVOKED,
             key_last4=api_key[-4:],
             status=status,
             validated_at=datetime.fromisoformat(now_iso),
         )
 
-    def get_decrypted_credential(self, user_id: str, provider: str = "gemini") -> str | None:
+    def get_decrypted_credential(self, user_id: str, provider: str = "openai") -> str | None:
         row = self._get_credential_row(user_id, provider)
         if row is None or row.get("status") != CredentialStatus.VALID.value:
             return None
@@ -569,7 +574,7 @@ class SupabaseRepository:
         value: Any = res.json()
         return value if isinstance(value, str) and value else None
 
-    def revoke_credential(self, user_id: str, provider: str = "gemini") -> CredentialStatusOut:
+    def revoke_credential(self, user_id: str, provider: str = "openai") -> CredentialStatusOut:
         row = self._get_credential_row(user_id, provider)
         if row is not None:
             secret_id = row.get("vault_secret_id")
@@ -591,7 +596,7 @@ class SupabaseRepository:
                 },
             )
         return CredentialStatusOut(
-            provider=provider,
+            provider=AIProvider(provider),
             configured=False,
             key_last4="",
             status=CredentialStatus.REVOKED,
@@ -826,6 +831,9 @@ class SupabaseRepository:
             succeeded_generations=succeeded,
             failed_generations=int(raw.get("failed_generations", 0)),
             success_rate=rate,
+            generations_by_provider={
+                str(k): int(v) for k, v in dict(raw.get("generations_by_provider", {})).items()
+            },
             generations_by_model={
                 str(k): int(v) for k, v in dict(raw.get("generations_by_model", {})).items()
             },

@@ -1,7 +1,7 @@
 # Basari AI --- Product Requirements Document (PRD)
 
 **Status:** Draft 0.1 --- requires product-owner clarification\
-**Domain:** `basarai.app`\
+**Domain:** `basari.asterisk-eg.io` (API: `api.basari.asterisk-eg.io`)\
 **Date:** 2026-12-31
 
 ## 1. Executive summary
@@ -98,7 +98,7 @@ confirmation.
 
 ### Journey A --- First-time setup
 
-1.  User visits `basarai.app`.
+1.  User visits `basari.asterisk-eg.io`.
 2.  User registers or signs in.
 3.  User adds their own Gemini API key.
 4.  System validates the credential without exposing or displaying the
@@ -368,7 +368,7 @@ before usage data exists.
 
 ## 11. Assumptions and decisions recorded
 
-1.  Product name/domain: Basari AI, `basarai.app`.
+1.  Product name/domain: Basari AI, `basari.asterisk-eg.io` (API: `api.basari.asterisk-eg.io`).
 2.  Target customers: individuals, creators, businesses, and agencies.
 3.  Initial social platform: Instagram; other platforms follow.
 4.  Initial AI provider: Google Gemini.
@@ -376,7 +376,7 @@ before usage data exists.
 6.  Initial commercial model: free Basari platform; users pay Gemini
     directly. No subscription billing assumed.
 7.  Project is greenfield.
-8.  Frontend and backend deploy as separate Bunny Magic Containers.
+8.  Frontend and backend deploy as separate Docker containers behind Nginx on the owner's existing Ubuntu VPS ($0 added hosting cost).
 9.  Supabase provides Auth, PostgreSQL, Vault, and Storage.
 10. Proposed workspace/client hierarchy is desired, but its precise MVP
     scope is unresolved.

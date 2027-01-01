@@ -6,6 +6,7 @@ import { useApp } from "@/components/AppContext";
 import { AppShell } from "@/components/AppShell";
 import { apiRequest } from "@/lib/api";
 import type {
+  AIProvider,
   AllowedModelsResponse,
   Brand,
   CredentialStatusOut,
@@ -14,15 +15,25 @@ import type {
   Language,
 } from "@/lib/types";
 
+const FALLBACK_MODELS: Record<AIProvider, { default: string; models: string[] }> = {
+  openai: { default: "gpt-4o-mini", models: ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"] },
+  gemini: { default: "gemini-2.5-flash", models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"] },
+};
+
 export default function GeneratePage() {
   const { t, accessToken, authLoading, language } = useApp();
   const [brands, setBrands] = useState<Brand[]>([]);
-  const [cred, setCred] = useState<CredentialStatusOut | null>(null);
-  const [models, setModels] = useState<string[]>(["gemini-2.5-flash"]);
+  const [creds, setCreds] = useState<Record<AIProvider, CredentialStatusOut | null>>({
+    openai: null,
+    gemini: null,
+  });
+  const [catalog, setCatalog] =
+    useState<Record<AIProvider, { default: string; models: string[] }>>(FALLBACK_MODELS);
+  const [provider, setProvider] = useState<AIProvider>("openai");
   const [brandId, setBrandId] = useState("");
   const [outputLang, setOutputLang] = useState<Language>(language);
   const [tone, setTone] = useState("");
-  const [model, setModel] = useState("gemini-2.5-flash");
+  const [model, setModel] = useState("gpt-4o-mini");
   const [variationCount, setVariationCount] = useState(3);
   const [brief, setBrief] = useState("");
   const [constraints, setConstraints] = useState("");
@@ -37,8 +48,9 @@ export default function GeneratePage() {
   useEffect(() => {
     apiRequest<AllowedModelsResponse>("/api/v1/models")
       .then((res) => {
-        setModels(res.models);
-        setModel(res.default);
+        setCatalog(res.providers);
+        setProvider(res.default_provider);
+        setModel(res.providers[res.default_provider].default);
       })
       .catch(() => null);
   }, []);
@@ -47,11 +59,18 @@ export default function GeneratePage() {
     if (!accessToken) return;
     Promise.all([
       apiRequest<Brand[]>("/api/v1/brands", { token: accessToken }),
-      apiRequest<CredentialStatusOut>("/api/v1/credentials/gemini", { token: accessToken }),
+      apiRequest<CredentialStatusOut[]>("/api/v1/credentials", { token: accessToken }),
     ])
-      .then(([brandRows, credRow]) => {
+      .then(([brandRows, credRows]) => {
         setBrands(brandRows);
-        setCred(credRow);
+        const nextCreds: Record<AIProvider, CredentialStatusOut | null> = {
+          openai: null,
+          gemini: null,
+        };
+        for (const c of credRows) {
+          nextCreds[c.provider] = c;
+        }
+        setCreds(nextCreds);
         if (brandRows.length > 0) {
           setBrandId((prev) => prev || brandRows[0].id);
           setOutputLang(brandRows[0].preferred_language);
@@ -59,6 +78,11 @@ export default function GeneratePage() {
       })
       .catch((error) => setErr(error instanceof Error ? error.message : t.common.error));
   }, [accessToken, t.common.error]);
+
+  function handleProviderChange(nextProvider: AIProvider) {
+    setProvider(nextProvider);
+    setModel(catalog[nextProvider].default);
+  }
 
   async function handleGenerate(event: FormEvent) {
     event.preventDefault();
@@ -78,6 +102,7 @@ export default function GeneratePage() {
         idempotencyKey,
         body: {
           brand_id: brandId,
+          provider,
           language: outputLang,
           tone,
           brief,
@@ -150,7 +175,8 @@ export default function GeneratePage() {
     );
   }
 
-  const hasKey = Boolean(cred?.configured && cred.status === "valid");
+  const selectedCred = creds[provider];
+  const hasKey = Boolean(selectedCred?.configured && selectedCred.status === "valid");
 
   return (
     <AppShell>
@@ -207,6 +233,36 @@ export default function GeneratePage() {
 
             <div className="grid-2">
               <div className="field">
+                <label htmlFor="genProvider">Provider</label>
+                <select
+                  id="genProvider"
+                  className="select"
+                  value={provider}
+                  onChange={(e) => handleProviderChange(e.target.value as AIProvider)}
+                >
+                  <option value="openai">OpenAI (Default)</option>
+                  <option value="gemini">Google Gemini</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="genModel">{t.generate.model}</label>
+                <select
+                  id="genModel"
+                  className="select"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                >
+                  {catalog[provider].models.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid-2">
+              <div className="field">
                 <label htmlFor="genLang">{t.generate.language}</label>
                 <select
                   id="genLang"
@@ -236,31 +292,14 @@ export default function GeneratePage() {
               </div>
             </div>
 
-            <div className="grid-2">
-              <div className="field">
-                <label htmlFor="genModel">{t.generate.model}</label>
-                <select
-                  id="genModel"
-                  className="select"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                >
-                  {models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="genTone">{t.generate.tone}</label>
-                <input
-                  id="genTone"
-                  className="input"
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                />
-              </div>
+            <div className="field">
+              <label htmlFor="genTone">{t.generate.tone}</label>
+              <input
+                id="genTone"
+                className="input"
+                value={tone}
+                onChange={(e) => setTone(e.target.value)}
+              />
             </div>
 
             <div className="field">
@@ -304,9 +343,7 @@ export default function GeneratePage() {
               {result.output_variations.map((v, idx) => (
                 <article key={idx} className="variation-card">
                   <p className="pre-wrap">{v.caption}</p>
-                  {v.hashtags.length > 0 && (
-                    <p className="hashtags">{v.hashtags.join(" ")}</p>
-                  )}
+                  {v.hashtags.length > 0 && <p className="hashtags">{v.hashtags.join(" ")}</p>}
                   <div className="actions-row" style={{ marginTop: "0.75rem" }}>
                     <button
                       type="button"

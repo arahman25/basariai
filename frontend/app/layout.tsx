@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Basari AI — Brand-Aware Instagram Content Studio",
   description:
-    "Create on-brand Instagram captions and hashtags in English, Modern Standard Arabic, and Egyptian Arabic using your own Gemini API key.",
+    "Create on-brand Instagram captions and hashtags in English, Modern Standard Arabic, and Egyptian Arabic using your own OpenAI or Gemini API key.",
   icons: {
     icon: "/favicon.svg",
   },

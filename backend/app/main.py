@@ -1,4 +1,4 @@
-"""FastAPI entry point for the Basari AI backend (MVP vertical slice)."""
+"""FastAPI entry point for the Basari AI backend (multi-provider OpenAI + Gemini BYOK)."""
 
 from __future__ import annotations
 
@@ -10,12 +10,15 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.adapters.gemini_adapter import AIProviderAdapter, GeminiRestAdapter
+from app.adapters.ai_base import AIProviderAdapter
+from app.adapters.gemini_adapter import GeminiRestAdapter
+from app.adapters.openai_adapter import OpenAIRestAdapter
 from app.adapters.repository import AppRepository, InMemoryRepository, SupabaseRepository
 from app.adapters.supabase_auth import SupabaseJwtVerifier, TokenVerifier
 from app.api.v1 import admin, brands, credentials, generations, profile
 from app.config import Settings, get_settings
 from app.domain.exceptions import AppError, ConfigurationError
+from app.domain.models import AIProvider
 
 logger = logging.getLogger("basari_ai")
 
@@ -25,7 +28,7 @@ def create_app(
     *,
     repo: AppRepository | None = None,
     token_verifier: TokenVerifier | None = None,
-    ai_adapter: AIProviderAdapter | None = None,
+    ai_adapters: dict[AIProvider, AIProviderAdapter] | None = None,
 ) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     resolved = settings or get_settings()
@@ -45,12 +48,18 @@ def create_app(
         resolved_repo = repo
 
     resolved_verifier: TokenVerifier = token_verifier or SupabaseJwtVerifier(resolved)
-    resolved_ai: AIProviderAdapter = ai_adapter or GeminiRestAdapter(resolved)
+    resolved_ai: dict[AIProvider, AIProviderAdapter] = ai_adapters or {
+        AIProvider.OPENAI: OpenAIRestAdapter(resolved),
+        AIProvider.GEMINI: GeminiRestAdapter(resolved),
+    }
 
     application = FastAPI(
         title=resolved.app_name,
         version=resolved.app_version,
-        description="Basari AI API — text-first Instagram MVP with BYOK Gemini and Supabase RLS.",
+        description=(
+            "Basari AI API — text-first Instagram MVP with BYOK OpenAI (default) & Gemini "
+            "and Supabase RLS."
+        ),
         docs_url=None if resolved.is_production else "/docs",
         redoc_url=None if resolved.is_production else "/redoc",
     )
@@ -58,7 +67,7 @@ def create_app(
     application.state.settings = resolved
     application.state.repo = resolved_repo
     application.state.token_verifier = resolved_verifier
-    application.state.ai_adapter = resolved_ai
+    application.state.ai_adapters = resolved_ai
 
     if resolved.cors_allowed_origins:
         application.add_middleware(
@@ -96,17 +105,28 @@ def create_app(
     def ready() -> Response:
         """Verify runtime readiness (in production, confirms required config exists)."""
         if resolved.is_production and resolved.missing_production_vars():
-            return JSONResponse(
-                status_code=503,
-                content={"status": "not_ready"},
-            )
+            return JSONResponse(status_code=503, content={"status": "not_ready"})
         return JSONResponse(status_code=200, content={"status": "ready"})
 
-    @application.get("/api/v1/models", tags=["meta"], summary="Allowed Gemini models")
+    @application.get("/api/v1/models", tags=["meta"], summary="Allowed AI providers and models")
     def list_allowed_models() -> dict[str, object]:
+        default_provider = (
+            AIProvider.GEMINI.value
+            if resolved.default_provider == AIProvider.GEMINI.value
+            else AIProvider.OPENAI.value
+        )
         return {
-            "default": resolved.default_gemini_model,
-            "models": list(resolved.allowed_gemini_models),
+            "default_provider": default_provider,
+            "providers": {
+                AIProvider.OPENAI.value: {
+                    "default": resolved.default_openai_model,
+                    "models": list(resolved.allowed_openai_models),
+                },
+                AIProvider.GEMINI.value: {
+                    "default": resolved.default_gemini_model,
+                    "models": list(resolved.allowed_gemini_models),
+                },
+            },
         }
 
     api_prefix = "/api/v1"

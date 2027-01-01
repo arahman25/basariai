@@ -1,4 +1,4 @@
-"""FastAPI dependencies for auth, repository, AI adapter, and settings."""
+"""FastAPI dependencies for auth, repository, AI adapters, and settings."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Request
 
-from app.adapters.gemini_adapter import AIProviderAdapter
+from app.adapters.ai_base import AIProviderAdapter
 from app.adapters.repository import AppRepository
 from app.adapters.supabase_auth import TokenVerifier
 from app.config import Settings
 from app.domain.exceptions import ForbiddenError, UnauthorizedError
-from app.domain.models import AuthenticatedUser, UserRole
+from app.domain.models import AIProvider, AuthenticatedUser, UserRole
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -29,9 +29,9 @@ def get_token_verifier(request: Request) -> TokenVerifier:
     return verifier
 
 
-def get_ai_adapter(request: Request) -> AIProviderAdapter:
-    adapter: AIProviderAdapter = request.app.state.ai_adapter
-    return adapter
+def get_ai_adapters(request: Request) -> dict[AIProvider, AIProviderAdapter]:
+    adapters: dict[AIProvider, AIProviderAdapter] = request.app.state.ai_adapters
+    return adapters
 
 
 def get_current_user(

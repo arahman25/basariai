@@ -175,7 +175,7 @@ export default function HistoryPage() {
               <div>
                 <strong>{item.brand_snapshot.name ?? "Brand"}</strong>
                 <span className="muted" style={{ marginInlineStart: "0.6rem", fontSize: "0.86rem" }}>
-                  {item.model} · {LANGUAGE_META[item.language].label}
+                  {item.provider} / {item.model} · {LANGUAGE_META[item.language].label}
                 </span>
               </div>
               <span
