@@ -69,14 +69,12 @@ curl http://127.0.0.1:8001/ready
 curl http://127.0.0.1:3001/api/health
 ```
 
-## 5. Enable Nginx + Free SSL (Let's Encrypt)
-```bash
-sudo cp infrastructure/vps/nginx-basari.conf /etc/nginx/sites-available/basari-ai
-sudo ln -s /etc/nginx/sites-available/basari-ai /etc/nginx/sites-enabled/basari-ai
-sudo nginx -t
-sudo systemctl reload nginx
-sudo certbot --nginx -d basari.asterisk-eg.io -d api.basari.asterisk-eg.io
-```
+## 5. Automatic HTTPS via Coolify / Traefik v3.8
+Your VPS runs `coolify-proxy` (Traefik v3.8) on the `coolify` Docker network with `letsencrypt` automatic SSL. The Traefik labels inside `infrastructure/vps/docker-compose.prod.yml` automatically route:
+- `https://basari.asterisk-eg.io` → `frontend:3000` (with HTTP→HTTPS redirect)
+- `https://api.basari.asterisk-eg.io` → `backend:8000` (with HTTP→HTTPS redirect)
+
+No Nginx or manual `certbot` setup is needed.
 
 ## 6. Post-launch smoke test
 1. `https://api.basari.asterisk-eg.io/health` → `{"status":"ok"}`

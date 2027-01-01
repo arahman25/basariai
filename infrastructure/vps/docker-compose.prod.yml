@@ -1,6 +1,11 @@
-# Basari AI — Production VPS Docker Compose
-# Binds ONLY to 127.0.0.1 so Nginx handles HTTPS and nothing conflicts with
-# existing asterisk-eg.io or n8n services on the same VPS.
+# Basari AI — Production VPS Docker Compose (Coolify / Traefik v3.8)
+# Connects cleanly to the existing `coolify` Docker network so `coolify-proxy`
+# (Traefik v3.8) terminates automatic Let's Encrypt HTTPS for:
+#   - https://basari.asterisk-eg.io     (frontend :3000)
+#   - https://api.basari.asterisk-eg.io (backend  :8000)
+#
+# Also binds localhost-only debug ports (127.0.0.1:3001 / 127.0.0.1:8001)
+# without touching any existing Coolify, n8n, WordPress, or clinic service.
 #
 # Usage on VPS:
 #   docker compose -f infrastructure/vps/docker-compose.prod.yml --env-file .env.prod up -d --build
@@ -20,6 +25,20 @@ services:
       DEV_ALLOW_IN_MEMORY: "false"
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8001}:8000"
+    networks:
+      - default
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.routers.basari-backend-http.entrypoints=http"
+      - "traefik.http.routers.basari-backend-http.rule=Host(`api.basari.asterisk-eg.io`)"
+      - "traefik.http.routers.basari-backend-http.middlewares=basari-redirect-https"
+      - "traefik.http.routers.basari-backend.entrypoints=https"
+      - "traefik.http.routers.basari-backend.rule=Host(`api.basari.asterisk-eg.io`)"
+      - "traefik.http.routers.basari-backend.tls=true"
+      - "traefik.http.routers.basari-backend.tls.certresolver=letsencrypt"
+      - "traefik.http.services.basari-backend.loadbalancer.server.port=8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 20s
@@ -45,6 +64,22 @@ services:
       INTERNAL_API_BASE_URL: http://backend:8000
     ports:
       - "127.0.0.1:${FRONTEND_HOST_PORT:-3001}:3000"
+    networks:
+      - default
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.middlewares.basari-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.middlewares.basari-redirect-https.redirectscheme.permanent=true"
+      - "traefik.http.routers.basari-frontend-http.entrypoints=http"
+      - "traefik.http.routers.basari-frontend-http.rule=Host(`basari.asterisk-eg.io`)"
+      - "traefik.http.routers.basari-frontend-http.middlewares=basari-redirect-https"
+      - "traefik.http.routers.basari-frontend.entrypoints=https"
+      - "traefik.http.routers.basari-frontend.rule=Host(`basari.asterisk-eg.io`)"
+      - "traefik.http.routers.basari-frontend.tls=true"
+      - "traefik.http.routers.basari-frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.services.basari-frontend.loadbalancer.server.port=3000"
     depends_on:
       backend:
         condition: service_healthy
@@ -55,3 +90,7 @@ services:
       retries: 3
       start_period: 20s
     restart: unless-stopped
+
+networks:
+  coolify:
+    external: true
