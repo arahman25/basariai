@@ -22,7 +22,7 @@ class GeminiRestAdapter:
 
     def __init__(self, settings: Settings) -> None:
         self._base_url = settings.gemini_api_base_url
-        self._timeout = httpx.Timeout(settings.gemini_timeout_seconds)
+        self._timeout = httpx.Timeout(settings.gemini_timeout_seconds, connect=10.0)
 
     def validate_key(self, api_key: str) -> bool:
         try:
@@ -61,7 +61,19 @@ class GeminiRestAdapter:
         if not isinstance(raw_models, list):
             return []
 
-        excluded = ("embedding", "imagen", "veo", "tts", "audio", "live", "aqa", "robotics")
+        excluded = (
+            "embedding",
+            "imagen",
+            "veo",
+            "tts",
+            "audio",
+            "live",
+            "aqa",
+            "robotics",
+            "computer-use",
+            "deep-research",
+            "thinking",
+        )
         models: list[str] = []
         for entry in raw_models:
             if not isinstance(entry, dict):
@@ -78,7 +90,16 @@ class GeminiRestAdapter:
                 and not any(tag in lowered for tag in excluded)
             ):
                 models.append(model_id)
-        return sorted(set(models), reverse=True)
+
+        def _rank(name: str) -> tuple[int, int, str]:
+            low = name.lower()
+            is_preview = 1 if ("preview" in low or "exp" in low) else 0
+            tier = 0 if "flash" in low else (1 if "pro" not in low else 2)
+            return (tier, is_preview, name)
+
+        # Put fast stable Flash models first (ideal for free-tier speed)
+        unique = set(models)
+        return sorted(unique, key=lambda n: (_rank(n)[0], _rank(n)[1], tuple(-ord(c) for c in n)))
 
     def generate_instagram_posts(self, api_key: str, payload: GenerationInput) -> GenerationResult:
         url = f"{self._base_url}/models/{payload.model}:generateContent"
@@ -86,6 +107,7 @@ class GeminiRestAdapter:
             "contents": [{"parts": [{"text": build_instagram_prompt(payload)}]}],
             "generationConfig": {
                 "temperature": 0.7,
+                "maxOutputTokens": 2048,
                 "responseMimeType": "application/json",
             },
         }

@@ -22,7 +22,7 @@ class OpenAIRestAdapter:
 
     def __init__(self, settings: Settings) -> None:
         self._base_url = settings.openai_api_base_url
-        self._timeout = httpx.Timeout(settings.openai_timeout_seconds)
+        self._timeout = httpx.Timeout(settings.openai_timeout_seconds, connect=10.0)
 
     def validate_key(self, api_key: str) -> bool:
         try:

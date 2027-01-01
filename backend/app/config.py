@@ -97,12 +97,12 @@ def get_settings() -> Settings:
         openai_api_base_url=os.getenv("OPENAI_API_BASE_URL", "https://api.openai.com/v1").rstrip(
             "/"
         ),
-        openai_timeout_seconds=float(os.getenv("OPENAI_TIMEOUT_SECONDS", "30")),
+        openai_timeout_seconds=float(os.getenv("OPENAI_TIMEOUT_SECONDS", "90")),
         default_gemini_model=os.getenv("DEFAULT_GEMINI_MODEL", "gemini-3.5-flash"),
         allowed_gemini_models=raw_gemini_models or DEFAULT_ALLOWED_GEMINI_MODELS,
         gemini_api_base_url=os.getenv(
             "GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
         ).rstrip("/"),
-        gemini_timeout_seconds=float(os.getenv("GEMINI_TIMEOUT_SECONDS", "30")),
+        gemini_timeout_seconds=float(os.getenv("GEMINI_TIMEOUT_SECONDS", "90")),
         dev_allow_in_memory=os.getenv("DEV_ALLOW_IN_MEMORY", "true").lower() == "true",
     )
