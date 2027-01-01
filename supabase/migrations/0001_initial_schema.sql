@@ -65,7 +65,7 @@ create trigger on_auth_user_created
 create table if not exists public.provider_credentials (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references auth.users(id) on delete cascade,
-    provider text not null check (provider in ('gemini')),
+    provider text not null check (provider in ('openai', 'gemini')),
     vault_secret_id uuid,
     key_last4 text not null default '',
     status text not null default 'revoked'
@@ -140,7 +140,7 @@ create table if not exists public.generations (
     constraints text not null default '',
     variation_count integer not null default 3
         check (variation_count between 1 and 5),
-    provider text not null default 'gemini',
+    provider text not null default 'openai' check (provider in ('openai', 'gemini')),
     model text not null,
     status text not null default 'pending'
         check (status in ('pending', 'processing', 'succeeded', 'failed')),
@@ -313,6 +313,11 @@ as $$
         'total_generations', (select count(*) from public.generations),
         'succeeded_generations', (select count(*) from public.generations where status = 'succeeded'),
         'failed_generations', (select count(*) from public.generations where status = 'failed'),
+        'generations_by_provider', coalesce(
+            (select jsonb_object_agg(provider, cnt)
+             from (select provider, count(*) as cnt from public.generations group by provider) p),
+            '{}'::jsonb
+        ),
         'generations_by_model', coalesce(
             (select jsonb_object_agg(model, cnt)
              from (select model, count(*) as cnt from public.generations group by model) m),

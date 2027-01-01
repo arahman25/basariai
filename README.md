@@ -2,7 +2,7 @@
 
 Modular-monolith monorepo for **Basari AI**, with independently containerized **Next.js 14.x** frontend and **Python + FastAPI** backend applications.
 
-> **Current status:** Text-first Instagram MVP vertical slice implemented (Auth & Profile, BYOK Gemini Vault integration, Brand Kits, Instagram Studio with English / Modern Standard Arabic / Egyptian Arabic RTL, Generation History, Super Admin Analytics, Supabase SQL/RLS migration, and production launch runbook). See [Production Go-Live Runbook](docs/operations/launch-checklist.md) to deploy on `basarai.app`.
+> **Current status:** Text-first Instagram MVP vertical slice ready for zero-extra-cost VPS deployment (**Basari AI** on `basari.asterisk-eg.io` + `api.basari.asterisk-eg.io` via Nginx, Supabase Free Tier, and BYOK **OpenAI (default) + Gemini**). See [VPS Launch Runbook](docs/operations/launch-checklist.md).
 
 ## Repository layout
 
@@ -105,8 +105,7 @@ docker compose config
 ## Documentation
 - [Architecture Overview](docs/architecture/overview.md)
 - [Local Development Guide](docs/development/local-setup.md)
-- [Production Go-Live Runbook (`basarai.app`)](docs/operations/launch-checklist.md)
-- [Bunny Magic Containers Readiness Checklist](docs/operations/bunny-magic-containers.md)
+- [VPS Launch Runbook (`basari.asterisk-eg.io`)](docs/operations/launch-checklist.md)
 - [Troubleshooting](docs/operations/troubleshooting.md)
 - [Contributing Guidelines](CONTRIBUTING.md)
 - [Spec Kit Constitution](.specify/memory/constitution.md)

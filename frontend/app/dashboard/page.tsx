@@ -9,7 +9,7 @@ import type { Brand, CredentialStatusOut, GenerationList } from "@/lib/types";
 
 export default function DashboardPage() {
   const { t, accessToken, authLoading, profile } = useApp();
-  const [cred, setCred] = useState<CredentialStatusOut | null>(null);
+  const [creds, setCreds] = useState<CredentialStatusOut[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [totalGens, setTotalGens] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
@@ -23,12 +23,12 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     Promise.all([
-      apiRequest<CredentialStatusOut>("/api/v1/credentials/gemini", { token: accessToken }),
+      apiRequest<CredentialStatusOut[]>("/api/v1/credentials", { token: accessToken }),
       apiRequest<Brand[]>("/api/v1/brands", { token: accessToken }),
       apiRequest<GenerationList>("/api/v1/generations?limit=1", { token: accessToken }),
     ])
       .then(([credRes, brandRes, genRes]) => {
-        setCred(credRes);
+        setCreds(credRes);
         setBrands(brandRes);
         setTotalGens(genRes.total);
       })
@@ -57,7 +57,8 @@ export default function DashboardPage() {
     );
   }
 
-  const hasKey = Boolean(cred?.configured && cred.status === "valid");
+  const activeCreds = creds.filter((c) => c.configured && c.status === "valid");
+  const hasKey = activeCreds.length > 0;
   const hasBrand = brands.length > 0;
   const hasGen = totalGens > 0;
 
@@ -83,7 +84,9 @@ export default function DashboardPage() {
         <article className="card">
           <span className="muted">{t.dashboard.apiKeyStatus}</span>
           <p className="stat-value">
-            {hasKey ? `••••${cred?.key_last4}` : t.dashboard.missing}
+            {hasKey
+              ? activeCreds.map((c) => c.provider.toUpperCase()).join(" · ")
+              : t.dashboard.missing}
           </p>
         </article>
         <article className="card">

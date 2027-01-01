@@ -105,7 +105,18 @@ export default function AdminPage() {
             </article>
           </section>
 
-          <section className="grid-2" style={{ marginTop: "1.25rem" }}>
+          <section className="grid-3" style={{ marginTop: "1.25rem" }}>
+            <article className="card">
+              <h2>By provider</h2>
+              <div className="table-list">
+                {Object.entries(data.generations_by_provider).map(([prov, count]) => (
+                  <div key={prov} className="kv-row">
+                    <span>{prov}</span>
+                    <strong>{count}</strong>
+                  </div>
+                ))}
+              </div>
+            </article>
             <article className="card">
               <h2>{t.admin.byModel}</h2>
               <div className="table-list">

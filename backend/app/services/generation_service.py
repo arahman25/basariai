@@ -1,12 +1,18 @@
-"""Content generation orchestration service (idempotency, BYOK, snapshots)."""
+"""Content generation orchestration service (multi-provider BYOK, idempotency, snapshots)."""
 
 from __future__ import annotations
 
-from app.adapters.gemini_adapter import AIProviderAdapter, GenerationInput
+from app.adapters.ai_base import AIProviderAdapter, GenerationInput
 from app.adapters.repository import AppRepository
 from app.config import Settings
 from app.domain.exceptions import ProviderError, ValidationDomainError
-from app.domain.models import GenerateRequest, GenerationOut, GenerationStatus
+from app.domain.models import AIProvider, GenerateRequest, GenerationOut, GenerationStatus
+
+
+def _allowed_models(provider: AIProvider, settings: Settings) -> tuple[str, tuple[str, ...]]:
+    if provider == AIProvider.OPENAI:
+        return settings.default_openai_model, settings.allowed_openai_models
+    return settings.default_gemini_model, settings.allowed_gemini_models
 
 
 def run_instagram_generation(
@@ -15,7 +21,7 @@ def run_instagram_generation(
     payload: GenerateRequest,
     idempotency_key: str | None,
     repo: AppRepository,
-    ai_adapter: AIProviderAdapter,
+    ai_adapters: dict[AIProvider, AIProviderAdapter],
     settings: Settings,
 ) -> GenerationOut:
     """Execute a brand-aware, BYOK-only Instagram caption/hashtag generation."""
@@ -28,18 +34,25 @@ def run_instagram_generation(
     # Verify brand ownership before checking credentials or calling provider
     brand = repo.get_brand(user_id, payload.brand_id)
 
-    model = payload.model or settings.default_gemini_model
-    if model not in settings.allowed_gemini_models:
+    provider = payload.provider
+    default_model, allowed_models = _allowed_models(provider, settings)
+    model = payload.model or default_model
+    if model not in allowed_models:
         raise ValidationDomainError(
-            f"Unsupported Gemini model '{model}'. Allowed models: "
-            + ", ".join(settings.allowed_gemini_models)
+            f"Unsupported {provider.value} model '{model}'. Allowed models: "
+            + ", ".join(allowed_models)
         )
 
+    adapter = ai_adapters.get(provider)
+    if adapter is None:
+        raise ValidationDomainError(f"AI provider '{provider.value}' is not enabled.")
+
     # FR-AI-009: Missing or invalid user key strictly blocks generation (no platform fallback)
-    api_key = repo.get_decrypted_credential(user_id, provider="gemini")
+    api_key = repo.get_decrypted_credential(user_id, provider=provider.value)
     if not api_key:
+        provider_label = "OpenAI" if provider == AIProvider.OPENAI else "Gemini"
         raise ValidationDomainError(
-            "Add and validate your own Gemini API key in Settings before generating content.",
+            f"Add and validate your own {provider_label} API key in Settings before generating.",
             code="missing_api_key",
         )
 
@@ -64,7 +77,7 @@ def run_instagram_generation(
             "brief": payload.brief.strip(),
             "constraints": payload.constraints.strip(),
             "variation_count": payload.variation_count,
-            "provider": "gemini",
+            "provider": provider.value,
             "model": model,
             "status": GenerationStatus.PROCESSING.value,
             "output_variations": [],
@@ -77,7 +90,7 @@ def run_instagram_generation(
     )
 
     try:
-        result = ai_adapter.generate_instagram_posts(
+        result = adapter.generate_instagram_posts(
             api_key,
             GenerationInput(
                 brand_name=brand.name,

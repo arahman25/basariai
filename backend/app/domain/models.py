@@ -15,6 +15,11 @@ class Language(StrEnum):
     AR_EG = "ar-eg"
 
 
+class AIProvider(StrEnum):
+    OPENAI = "openai"
+    GEMINI = "gemini"
+
+
 class UserRole(StrEnum):
     USER = "user"
     SUPER_ADMIN = "super_admin"
@@ -66,7 +71,7 @@ class CredentialUpsert(BaseModel):
 class CredentialStatusOut(BaseModel):
     """Non-secret metadata only; plaintext API keys are NEVER returned."""
 
-    provider: str = "gemini"
+    provider: AIProvider = AIProvider.OPENAI
     configured: bool
     key_last4: str = ""
     status: CredentialStatus
@@ -114,6 +119,7 @@ class GenerationVariation(BaseModel):
 
 class GenerateRequest(BaseModel):
     brand_id: str
+    provider: AIProvider = AIProvider.OPENAI
     language: Language | None = None
     tone: str = Field(default="", max_length=200)
     brief: str = Field(min_length=3, max_length=4000)
@@ -137,7 +143,7 @@ class GenerationOut(BaseModel):
     brief: str
     constraints: str
     variation_count: int
-    provider: str = "gemini"
+    provider: AIProvider = AIProvider.OPENAI
     model: str
     status: GenerationStatus
     output_variations: list[GenerationVariation]
@@ -165,5 +171,6 @@ class AdminAnalyticsOut(BaseModel):
     succeeded_generations: int
     failed_generations: int
     success_rate: float
+    generations_by_provider: dict[str, int]
     generations_by_model: dict[str, int]
     generations_by_language: dict[str, int]

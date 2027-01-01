@@ -1,4 +1,4 @@
-"""Instagram content generation & history endpoints (Feature 005)."""
+"""Instagram content generation & history endpoints (multi-provider BYOK)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Response, status
 
-from app.adapters.gemini_adapter import AIProviderAdapter
+from app.adapters.ai_base import AIProviderAdapter
 from app.adapters.repository import AppRepository
-from app.api.deps import get_ai_adapter, get_app_settings, get_current_user, get_repo
+from app.api.deps import get_ai_adapters, get_app_settings, get_current_user, get_repo
 from app.config import Settings
 from app.domain.models import (
+    AIProvider,
     AuthenticatedUser,
     GenerateRequest,
     GenerationListOut,
@@ -49,7 +50,7 @@ def create_generation(
     payload: GenerateRequest,
     user: Annotated[AuthenticatedUser, Depends(get_current_user)],
     repo: Annotated[AppRepository, Depends(get_repo)],
-    ai_adapter: Annotated[AIProviderAdapter, Depends(get_ai_adapter)],
+    ai_adapters: Annotated[dict[AIProvider, AIProviderAdapter], Depends(get_ai_adapters)],
     settings: Annotated[Settings, Depends(get_app_settings)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> GenerationOut:
@@ -58,7 +59,7 @@ def create_generation(
         payload=payload,
         idempotency_key=idempotency_key,
         repo=repo,
-        ai_adapter=ai_adapter,
+        ai_adapters=ai_adapters,
         settings=settings,
     )
 
@@ -98,13 +99,14 @@ def regenerate_generation(
     generation_id: str,
     user: Annotated[AuthenticatedUser, Depends(get_current_user)],
     repo: Annotated[AppRepository, Depends(get_repo)],
-    ai_adapter: Annotated[AIProviderAdapter, Depends(get_ai_adapter)],
+    ai_adapters: Annotated[dict[AIProvider, AIProviderAdapter], Depends(get_ai_adapters)],
     settings: Annotated[Settings, Depends(get_app_settings)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> GenerationOut:
     prior = repo.get_generation(user.user_id, generation_id)
     req = GenerateRequest(
         brand_id=prior.brand_id,
+        provider=prior.provider,
         language=prior.language,
         tone=prior.tone,
         brief=prior.brief,
@@ -117,6 +119,6 @@ def regenerate_generation(
         payload=req,
         idempotency_key=idempotency_key,
         repo=repo,
-        ai_adapter=ai_adapter,
+        ai_adapters=ai_adapters,
         settings=settings,
     )

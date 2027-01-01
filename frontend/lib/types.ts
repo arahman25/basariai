@@ -1,4 +1,5 @@
 export type Language = "en" | "ar-msa" | "ar-eg";
+export type AIProvider = "openai" | "gemini";
 export type UserRole = "user" | "super_admin";
 export type CredentialStatus = "valid" | "invalid" | "revoked";
 export type GenerationStatus = "pending" | "processing" | "succeeded" | "failed";
@@ -13,7 +14,7 @@ export interface Profile {
 }
 
 export interface CredentialStatusOut {
-  provider: string;
+  provider: AIProvider;
   configured: boolean;
   key_last4: string;
   status: CredentialStatus;
@@ -60,7 +61,7 @@ export interface Generation {
   brief: string;
   constraints: string;
   variation_count: number;
-  provider: string;
+  provider: AIProvider;
   model: string;
   status: GenerationStatus;
   output_variations: GenerationVariation[];
@@ -81,8 +82,8 @@ export interface GenerationList {
 }
 
 export interface AllowedModelsResponse {
-  default: string;
-  models: string[];
+  default_provider: AIProvider;
+  providers: Record<AIProvider, { default: string; models: string[] }>;
 }
 
 export interface AdminAnalytics {
@@ -93,6 +94,7 @@ export interface AdminAnalytics {
   succeeded_generations: number;
   failed_generations: number;
   success_rate: number;
+  generations_by_provider: Record<string, number>;
   generations_by_model: Record<string, number>;
   generations_by_language: Record<string, number>;
 }

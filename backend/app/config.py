@@ -11,6 +11,12 @@ def _parse_csv(raw: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in raw.split(",") if item.strip())
 
 
+DEFAULT_ALLOWED_OPENAI_MODELS = (
+    "gpt-4o-mini",
+    "gpt-4.1-mini",
+    "gpt-4o",
+)
+
 DEFAULT_ALLOWED_GEMINI_MODELS = (
     "gemini-2.5-flash",
     "gemini-2.5-pro",
@@ -31,6 +37,11 @@ class Settings:
     supabase_jwt_secret: str
     supabase_jwks_url: str
     supabase_jwt_audience: str
+    default_provider: str
+    default_openai_model: str
+    allowed_openai_models: tuple[str, ...]
+    openai_api_base_url: str
+    openai_timeout_seconds: float
     default_gemini_model: str
     allowed_gemini_models: tuple[str, ...]
     gemini_api_base_url: str
@@ -63,9 +74,8 @@ class Settings:
 
 def get_settings() -> Settings:
     """Load settings from process environment variables with safe defaults."""
-    raw_models = _parse_csv(os.getenv("ALLOWED_GEMINI_MODELS", ""))
-    allowed_models = raw_models or DEFAULT_ALLOWED_GEMINI_MODELS
-    default_model = os.getenv("DEFAULT_GEMINI_MODEL", "gemini-2.5-flash")
+    raw_openai_models = _parse_csv(os.getenv("ALLOWED_OPENAI_MODELS", ""))
+    raw_gemini_models = _parse_csv(os.getenv("ALLOWED_GEMINI_MODELS", ""))
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
     jwks_url = os.getenv("SUPABASE_JWKS_URL", "").strip()
     if not jwks_url and supabase_url:
@@ -73,7 +83,7 @@ def get_settings() -> Settings:
 
     return Settings(
         app_name=os.getenv("APP_NAME", "Basari AI API"),
-        app_version=os.getenv("APP_VERSION", "0.2.0"),
+        app_version=os.getenv("APP_VERSION", "0.3.0"),
         app_env=os.getenv("APP_ENV", "development"),
         cors_allowed_origins=_parse_csv(os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000")),
         supabase_url=supabase_url,
@@ -81,8 +91,15 @@ def get_settings() -> Settings:
         supabase_jwt_secret=os.getenv("SUPABASE_JWT_SECRET", ""),
         supabase_jwks_url=jwks_url,
         supabase_jwt_audience=os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated"),
-        default_gemini_model=default_model,
-        allowed_gemini_models=allowed_models,
+        default_provider=os.getenv("DEFAULT_AI_PROVIDER", "openai").lower(),
+        default_openai_model=os.getenv("DEFAULT_OPENAI_MODEL", "gpt-4o-mini"),
+        allowed_openai_models=raw_openai_models or DEFAULT_ALLOWED_OPENAI_MODELS,
+        openai_api_base_url=os.getenv("OPENAI_API_BASE_URL", "https://api.openai.com/v1").rstrip(
+            "/"
+        ),
+        openai_timeout_seconds=float(os.getenv("OPENAI_TIMEOUT_SECONDS", "30")),
+        default_gemini_model=os.getenv("DEFAULT_GEMINI_MODEL", "gemini-2.5-flash"),
+        allowed_gemini_models=raw_gemini_models or DEFAULT_ALLOWED_GEMINI_MODELS,
         gemini_api_base_url=os.getenv(
             "GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
         ).rstrip("/"),
